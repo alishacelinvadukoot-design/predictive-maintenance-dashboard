@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+models/
+data/
+.env
+tests/
+docs/
+.git

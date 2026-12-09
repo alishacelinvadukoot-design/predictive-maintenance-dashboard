@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Predictive Maintenance</title>
+<style>
+  :root {
+    --bg:#0e1116; --panel:#161b22; --panel2:#1c2330; --line:#2a3342; --text:#e6edf3; --muted:#8b98a9;
+    --ok:#3fb950; --watch:#d29922; --alert:#f85149; --warm:#6e7b8e; --accent:#58a6ff;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  header { display:flex; align-items:center; gap:16px; padding:14px 24px; border-bottom:1px solid var(--line); position:sticky; top:0; background:var(--bg); z-index:5; }
+  h1 { font-size:17px; margin:0; font-weight:650; letter-spacing:.2px; }
+  .live { margin-left:auto; display:flex; align-items:center; gap:8px; color:var(--muted); font-size:12px; }
+  .dot { width:9px; height:9px; border-radius:50%; background:var(--warm); }
+  .dot.on { background:var(--ok); box-shadow:0 0 0 0 rgba(63,185,80,.6); animation:pulse 1.6s infinite; }
+  @keyframes pulse { 70% { box-shadow:0 0 0 8px rgba(63,185,80,0); } 100% { box-shadow:0 0 0 0 rgba(63,185,80,0); } }
+  main { padding:20px 24px 40px; max-width:1500px; margin:0 auto; }
+  .banner { display:none; margin-bottom:16px; padding:10px 14px; border:1px solid var(--watch); background:rgba(210,153,34,.1); border-radius:8px; color:#f0c674; }
+  .kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:16px; }
+  .kpi { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px 16px; }
+  .kpi .label { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.6px; }
+  .kpi .value { font-size:28px; font-weight:650; margin-top:2px; font-variant-numeric:tabular-nums; }
+  .grid { display:grid; grid-template-columns:minmax(0,1fr) 380px; gap:16px; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  .panel h2 { font-size:13px; margin:0 0 10px; color:var(--muted); text-transform:uppercase; letter-spacing:.6px; font-weight:600; }
+  .chart-wrap { position:relative; height:240px; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:12px; margin-top:16px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-left:4px solid var(--warm); border-radius:10px; padding:12px 14px; cursor:pointer; transition:border-color .15s, background .15s; }
+  .card:hover { background:var(--panel2); }
+  .card.sel { outline:2px solid var(--accent); outline-offset:-2px; }
+  .card.ok { border-left-color:var(--ok); } .card.watch { border-left-color:var(--watch); }
+  .card.alert { border-left-color:var(--alert); background:rgba(248,81,73,.07); } .card.warming_up { border-left-color:var(--warm); }
+  .card-top { display:flex; justify-content:space-between; align-items:baseline; }
+  .mid { font-weight:650; font-size:15px; }
+  .chip { font-size:11px; padding:2px 8px; border-radius:99px; font-weight:600; text-transform:uppercase; letter-spacing:.4px; }
+  .chip.ok { background:rgba(63,185,80,.15); color:var(--ok); } .chip.watch { background:rgba(210,153,34,.15); color:var(--watch); }
+  .chip.alert { background:rgba(248,81,73,.18); color:var(--alert); } .chip.warming_up { background:rgba(110,123,142,.2); color:var(--muted); }
+  .prob { font-size:30px; font-weight:700; margin:6px 0 4px; font-variant-numeric:tabular-nums; }
+  .bar { height:6px; background:var(--line); border-radius:4px; position:relative; overflow:hidden; }
+  .bar > i { display:block; height:100%; background:var(--ok); transition:width .4s, background .4s; }
+  .bar.watch > i { background:var(--watch); } .bar.alert > i { background:var(--alert); }
+  .vals { display:grid; grid-template-columns:1fr 1fr; gap:2px 12px; margin-top:10px; font-size:12px; color:var(--muted); }
+  .vals b { color:var(--text); font-weight:600; font-variant-numeric:tabular-nums; }
+  .vals .miss b { color:var(--watch); }
+  .sig { margin-top:8px; font-size:11px; color:var(--muted); min-height:15px; }
+  .dq { margin-top:4px; font-size:11px; color:var(--muted); }
+  #alerts { max-height:460px; overflow:auto; display:flex; flex-direction:column; gap:8px; }
+  .alert-item { border:1px solid var(--line); border-left:3px solid var(--alert); border-radius:8px; padding:8px 10px; background:var(--panel2); }
+  .alert-item.resolved { border-left-color:var(--warm); opacity:.7; }
+  .alert-item .row { display:flex; justify-content:space-between; font-weight:600; }
+  .alert-item small { color:var(--muted); display:block; margin-top:2px; }
+  .empty { color:var(--muted); font-size:13px; padding:12px 0; }
+  .sensors { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-top:16px; }
+  .mini { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+  .mini .t { font-size:12px; color:var(--muted); display:flex; justify-content:space-between; }
+  .mini .t b { color:var(--text); }
+  .mini .cw { position:relative; height:110px; }
+  @media (max-width:1100px) { .grid { grid-template-columns:1fr; } .kpis { grid-template-columns:repeat(2,1fr); } .sensors { grid-template-columns:repeat(2,1fr); } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Predictive Maintenance · Fleet Health</h1>
+  <div class="live"><span id="channels"></span><span class="dot" id="dot"></span><span id="liveText">connecting…</span></div>
+</header>
+<main>
+  <div class="banner" id="drift"></div>
+  <section class="kpis">
+    <div class="kpi"><div class="label">Machines monitored</div><div class="value" id="kMachines">–</div></div>
+    <div class="kpi"><div class="label">Active alerts</div><div class="value" id="kAlerts">–</div></div>
+    <div class="kpi"><div class="label">Highest failure risk (24 h)</div><div class="value" id="kMax">–</div></div>
+    <div class="kpi"><div class="label">Alert threshold</div><div class="value" id="kThr">–</div></div>
+  </section>
+
+  <div class="grid">
+    <div>
+      <div class="panel"><h2>Failure probability within 24 h — all machines</h2><div class="chart-wrap"><canvas id="fleetChart"></canvas></div></div>
+      <div class="cards" id="cards"></div>
+    </div>
+    <div class="panel"><h2>Alert feed</h2><div id="alerts"><div class="empty">No alerts yet.</div></div></div>
+  </div>
+
+  <div class="panel" style="margin-top:16px"><h2>Live sensors — <span id="selName">select a machine</span></h2>
+    <div class="sensors" id="sensors"></div>
+  </div>
+</main>
+
+<script src="/static/chart.umd.js"></script>
+<script>
+const SENSOR_META = {
+  temperature_c:  { label: "Temperature", unit: "°C" },
+  vibration_mm_s: { label: "Vibration",   unit: "mm/s" },
+  pressure_bar:   { label: "Pressure",    unit: "bar" },
+  rpm:            { label: "Speed",       unit: "rpm" },
+  current_a:      { label: "Current",     unit: "A" },
+  oil_debris_ppm: { label: "Oil debris",  unit: "ppm" },
+};
+const PALETTE = ["#58a6ff","#bc8cff","#39c5cf","#e3b341","#ff7b72","#7ee787","#f778ba","#a5d6ff"];
+const STATUS_COLOR = { ok:"#3fb950", watch:"#d29922", alert:"#f85149", warming_up:"#6e7b8e" };
+let selected = null, fleetChart = null, thr = 0.7, miniCharts = {};
+const $ = id => document.getElementById(id);
+const fmt = (v, d=1) => (v === null || v === undefined) ? "–" : Number(v).toFixed(d);
+
+Chart.defaults.color = "#8b98a9";
+Chart.defaults.borderColor = "#2a3342";
+Chart.defaults.animation = false;
+
+function initFleetChart() {
+  fleetChart = new Chart($("fleetChart"), {
+    type: "line",
+    data: { labels: [], datasets: [] },
+    options: {
+      responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
+      scales: { y: { min: 0, max: 1, ticks: { callback: v => (v*100)+"%" } }, x: { display: false } },
+      elements: { point: { radius: 0 }, line: { borderWidth: 1.6, tension: .25 } },
+      plugins: { legend: { labels: { boxWidth: 10, usePointStyle: true } },
+                 tooltip: { callbacks: { label: c => `${c.dataset.label}: ${(c.parsed.y*100).toFixed(0)}%` } } },
+    },
+  });
+}
+
+function updateFleetChart(machines) {
+  const n = Math.max(...machines.map(m => m.prob_history.length), 2);
+  fleetChart.data.labels = Array.from({ length: n }, (_, i) => i);
+  const sets = machines.map((m, i) => ({
+    label: m.machine_id, borderColor: PALETTE[i % PALETTE.length], data: m.prob_history.slice(),
+  }));
+  sets.push({ label: "Alert threshold", borderColor: "#e6edf3", borderDash: [6,4], borderWidth: 1, data: Array(n).fill(thr), pointRadius: 0 });
+  fleetChart.data.datasets = sets;
+  fleetChart.update("none");
+}
+
+function renderCards(machines) {
+  const root = $("cards");
+  const ids = machines.map(m => m.machine_id).join();
+  if (root.dataset.ids !== ids) {           // rebuild only when the fleet changes
+    root.dataset.ids = ids;
+    root.innerHTML = machines.map(m => `
+      <div class="card" id="card-${m.machine_id}" data-id="${m.machine_id}">
+        <div class="card-top"><span class="mid">${m.machine_id}</span><span class="chip"></span></div>
+        <div class="prob"></div><div class="bar"><i></i></div>
+        <div class="vals"></div><div class="sig"></div><div class="dq"></div>
+      </div>`).join("");
+    root.querySelectorAll(".card").forEach(c => c.onclick = () => { selected = c.dataset.id; markSelected(); loadHistory(); });
+  }
+  machines.forEach(m => {
+    const c = $("card-" + m.machine_id);
+    c.className = `card ${m.status}` + (m.machine_id === selected ? " sel" : "");
+    const chip = c.querySelector(".chip"); chip.className = `chip ${m.status}`; chip.textContent = m.status.replace("_", " ");
+    c.querySelector(".prob").textContent = m.status === "warming_up" ? "—" : (m.probability*100).toFixed(0) + "%";
+    const bar = c.querySelector(".bar"); bar.className = `bar ${m.status}`; bar.firstElementChild.style.width = (m.probability*100) + "%";
+    c.querySelector(".vals").innerHTML = Object.entries(SENSOR_META).map(([k, meta]) =>
+      `<span class="${m.missing_sensors.includes(k) ? "miss" : ""}">${meta.label}: <b>${fmt(m.values[k], k === "rpm" ? 0 : 1)}</b> ${meta.unit}${m.missing_sensors.includes(k) ? " (est.)" : ""}</span>`).join("");
+    c.querySelector(".sig").textContent = m.top_signals.length ? "Drivers: " + m.top_signals.join(", ") : "";
+    c.querySelector(".dq").textContent = `Data quality ${(m.data_quality*100).toFixed(0)}%`;
+  });
+}
+
+function markSelected() {
+  document.querySelectorAll(".card").forEach(c => c.classList.toggle("sel", c.dataset.id === selected));
+  $("selName").textContent = selected || "select a machine";
+}
+
+function initMiniCharts() {
+  $("sensors").innerHTML = Object.entries(SENSOR_META).map(([k, meta]) => `
+    <div class="mini"><div class="t"><span>${meta.label} (${meta.unit})</span><b id="mv-${k}">–</b></div>
+    <div class="cw"><canvas id="mc-${k}"></canvas></div></div>`).join("");
+  Object.keys(SENSOR_META).forEach((k, i) => {
+    miniCharts[k] = new Chart($("mc-" + k), {
+      type: "line", data: { labels: [], datasets: [{ data: [], borderColor: PALETTE[i], borderWidth: 1.6, pointRadius: 0, tension: .25 }] },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+                 scales: { x: { display: false }, y: { ticks: { maxTicksLimit: 4 } } } },
+    });
+  });
+}
+
+async function loadHistory() {
+  if (!selected) return;
+  const r = await fetch(`/api/history/${selected}?limit=150`); if (!r.ok) return;
+  const { points } = await r.json();
+  Object.keys(SENSOR_META).forEach(k => {
+    const ch = miniCharts[k];
+    ch.data.labels = points.map((_, i) => i);
+    ch.data.datasets[0].data = points.map(p => p.values[k]);
+    ch.update("none");
+    const last = points[points.length - 1];
+    $("mv-" + k).textContent = last ? fmt(last.values[k], k === "rpm" ? 0 : 1) : "–";
+  });
+}
+
+function renderAlerts(alerts) {
+  const root = $("alerts");
+  if (!alerts.length) { root.innerHTML = '<div class="empty">No alerts yet.</div>'; return; }
+  root.innerHTML = alerts.map(a => {
+    const ch = a.deliveries.map(d => `${d.channel}${d.ok ? " ✓" : " ✗"}`).join(", ");
+    return `<div class="alert-item ${a.status}">
+      <div class="row"><span>${a.machine_id}${a.test ? " (test)" : ""}</span><span>${(a.probability*100).toFixed(0)}%</span></div>
+      <small>${new Date(a.fired_at).toLocaleTimeString()} · ${a.status}${a.resolved_reason ? " – " + a.resolved_reason : ""}</small>
+      <small>${a.top_signals.join(", ") || "no dominant sensor"}</small>
+      ${ch ? `<small>Notified: ${ch}</small>` : ""}</div>`;
+  }).join("");
+}
+
+async function tick() {
+  try {
+    const [s, a] = await Promise.all([fetch("/api/state").then(r => r.json()), fetch("/api/alerts?limit=30").then(r => r.json())]);
+    thr = s.threshold;
+    const ms = s.machines;
+    $("kMachines").textContent = ms.length;
+    $("kAlerts").textContent = s.active_alerts;
+    $("kAlerts").style.color = s.active_alerts ? "var(--alert)" : "var(--ok)";
+    const live = ms.filter(m => m.status !== "warming_up");
+    const mx = live.length ? Math.max(...live.map(m => m.probability)) : null;
+    $("kMax").textContent = mx === null ? "–" : (mx*100).toFixed(0) + "%";
+    $("kThr").textContent = (thr*100).toFixed(0) + "%";
+    $("channels").textContent = "alerts → " + (s.channels.length ? s.channels.join(", ") : "log only");
+    const banner = $("drift");
+    if (s.drift_flagged.length) {
+      banner.style.display = "block";
+      banner.textContent = "Possible sensor drift: " + s.drift_flagged.map(k => `${SENSOR_META[k].label} (${s.drift[k].effect > 0 ? "+" : ""}${s.drift[k].effect}σ vs baseline)`).join(", ") + ". Failure probabilities may be unreliable until sensors are recalibrated.";
+    } else banner.style.display = "none";
+    if (ms.length) {
+      if (!selected) { selected = ms[0].machine_id; }
+      renderCards(ms); markSelected(); updateFleetChart(ms); await loadHistory();
+    }
+    renderAlerts(a.alerts);
+    $("dot").className = "dot on"; $("liveText").textContent = "live · " + new Date().toLocaleTimeString();
+  } catch (e) {
+    $("dot").className = "dot"; $("liveText").textContent = "disconnected – retrying";
+  }
+}
+
+initFleetChart(); initMiniCharts(); tick(); setInterval(tick, 1000);
+</script>
+</body>
+</html>

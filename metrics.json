@@ -1,0 +1,77 @@
+{
+  "model_version": "rf-1.0.0-202612090741",
+  "rows": 82463,
+  "positive_rate": 0.13969901652862496,
+  "holdout": {
+    "roc_auc": 0.9746569467534154,
+    "pr_auc": 0.9104377239129124,
+    "threshold_0.5": {
+      "precision": 0.7941469903558364,
+      "recall": 0.8291666666666667,
+      "f1": 0.8112790895192797,
+      "tn": 15622,
+      "fp": 619,
+      "fn": 492,
+      "tp": 2388
+    },
+    "threshold_0.7": {
+      "precision": 0.865222623345367,
+      "recall": 0.7489583333333333,
+      "f1": 0.8029034059184813,
+      "tn": 15905,
+      "fp": 336,
+      "fn": 723,
+      "tp": 2157
+    },
+    "alerting": {
+      "failures_in_test": 20,
+      "failures_alerted_in_time": 20,
+      "detection_rate": 1.0,
+      "median_lead_time_hours": 23.333333333333336,
+      "false_alert_episodes": 31,
+      "false_alerts_per_1000_healthy_hours": 11.45249676744043
+    }
+  },
+  "top_features": [
+    {
+      "feature": "oil_debris_ppm_mean48",
+      "importance": 0.17219932350427944
+    },
+    {
+      "feature": "oil_debris_ppm_mean6",
+      "importance": 0.1279311157567934
+    },
+    {
+      "feature": "vibration_mm_s_mean6",
+      "importance": 0.12724339694497488
+    },
+    {
+      "feature": "vibration_mm_s_mean48",
+      "importance": 0.12115829962330353
+    },
+    {
+      "feature": "oil_debris_ppm",
+      "importance": 0.07012553274416825
+    },
+    {
+      "feature": "vibration_mm_s",
+      "importance": 0.06851808487579159
+    },
+    {
+      "feature": "pressure_bar_mean6",
+      "importance": 0.05934342731799657
+    },
+    {
+      "feature": "pressure_bar_mean48",
+      "importance": 0.057330495097594796
+    },
+    {
+      "feature": "temperature_c_mean6",
+      "importance": 0.04990462852385298
+    },
+    {
+      "feature": "pressure_bar",
+      "importance": 0.028529382518412954
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+name: predictive-maintenance
+
+x-app: &app
+  build: .
+  image: predictive-maintenance:latest
+  env_file:
+    - path: .env          # optional; copy .env.example to .env to configure alert channels
+      required: false
+
+services:
+  # One-shot job: trains the model and writes it to the shared volume. Re-run to retrain.
+  trainer:
+    <<: *app
+    command: ["python", "-m", "pm.train", "--out", "/models/model.joblib"]
+    volumes:
+      - models:/models
+    restart: "no"
+
+  # Model serving + ingestion API + dashboard + alerting.
+  api:
+    <<: *app
+    command: ["uvicorn", "pm.service:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "8000:8000"
+    volumes:
+      - models:/models:ro
+      - alerts:/data
+    environment:
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-http://webhook-sink:9000/alert}
+    depends_on:
+      trainer:
+        condition: service_completed_successfully
+      webhook-sink:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+    restart: unless-stopped
+
+  # Simulated sensor stream (swap for your real source; see README "Production notes").
+  simulator:
+    <<: *app
+    command: ["python", "-m", "pm.simulator", "--api", "http://api:8000",
+              "--machines", "${SIM_MACHINES:-5}", "--tick-seconds", "${SIM_TICK_SECONDS:-1.0}"]
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Demo webhook receiver: prints every alert it receives. Replace with Slack/Teams/PagerDuty via ALERT_WEBHOOK_URL.
+  webhook-sink:
+    <<: *app
+    command: ["python", "-m", "pm.webhook_sink"]
+    restart: unless-stopped
+
+volumes:
+  models:
+  alerts:
